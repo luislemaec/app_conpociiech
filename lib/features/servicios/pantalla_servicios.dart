@@ -45,6 +45,16 @@ class PantallaServicios extends StatelessWidget {
               children: [
                 const Text(ContenidoInstitucional.procesoElectoral),
                 const SizedBox(height: DisenoApp.md),
+                // Pública: cualquier elector, sin iniciar sesión.
+                TarjetaServicio(
+                  icono: Icons.where_to_vote_outlined,
+                  titulo: 'Consulte su lugar de votación',
+                  descripcion:
+                      'Recinto y mesa donde le corresponde votar, con su número de cédula.',
+                  destacada: true,
+                  alTocar: () => context.push(Rutas.lugarVotacion),
+                ),
+                const SizedBox(height: DisenoApp.sm),
                 _AccesoTribunal(sesion: sesion),
                 if (sesion.puedeAccederTribunal) ...[
                   if (sesion.tieneAlgunRol(RolTec.seccionMesa))

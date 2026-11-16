@@ -14,8 +14,10 @@ import 'core/router/app_router.dart';
 import 'core/sesion/almacen_tokens.dart';
 import 'core/sesion/api_autenticacion.dart';
 import 'core/sesion/sesion_controller.dart';
+import 'features/lugar_votacion/api_lugar_votacion.dart';
 import 'features/tribunal/api_tribunal.dart';
 import 'shared/tema/tema_app.dart';
+import 'shared/widgets/splash_animado.dart';
 
 /// Raíz de la App: entorno, sesión con TEC, notificaciones y navegación con guardas.
 class AppConpociiech extends StatefulWidget {
@@ -25,9 +27,13 @@ class AppConpociiech extends StatefulWidget {
     this.sesion,
     this.cliente,
     this.proveedorPush = const ProveedorPushInactivo(),
+    this.splashAnimado = true,
   });
 
   final Entorno entorno;
+
+  /// Splash animado institucional al abrir la App ([SplashAnimado]).
+  final bool splashAnimado;
 
   /// Permiten inyectar la sesión y el cliente HTTP en pruebas.
   final SesionController? sesion;
@@ -55,6 +61,7 @@ class _AppConpociiechState extends State<AppConpociiech> {
         dispositivo: 'App CONPOCIIECH (${defaultTargetPlatform.name})',
       )..restaurar());
   late final ApiTribunal _apiTribunal = ApiTribunal(_cliente, _sesion);
+  late final ApiLugarVotacion _apiLugar = ApiLugarVotacion(_cliente);
   late final GoRouter _router = crearRouter(_sesion);
   late final AppLifecycleListener _ciclo;
   late final ControladorPush _push;
@@ -121,6 +128,7 @@ class _AppConpociiechState extends State<AppConpociiech> {
         Provider<Entorno>.value(value: widget.entorno),
         ChangeNotifierProvider<SesionController>.value(value: _sesion),
         Provider<ApiTribunal>.value(value: _apiTribunal),
+        Provider<ApiLugarVotacion>.value(value: _apiLugar),
       ],
       child: MaterialApp.router(
         title: 'CONPOCIIECH',
@@ -132,7 +140,11 @@ class _AppConpociiechState extends State<AppConpociiech> {
         builder: (context, hijo) => Listener(
           behavior: HitTestBehavior.translucent,
           onPointerDown: (_) => _sesion.registrarActividad(),
-          child: hijo,
+          // El splash animado se superpone a la App ya construida: no retrasa la carga.
+          child: SplashAnimado(
+            activo: widget.splashAnimado,
+            child: hijo ?? const SizedBox.shrink(),
+          ),
         ),
       ),
     );

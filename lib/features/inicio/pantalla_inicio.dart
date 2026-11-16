@@ -31,6 +31,18 @@ class PantallaInicio extends StatelessWidget {
         children: [
           bloque(const _Identidad()),
           separacionBloque,
+          // Servicio público más usado en periodo electoral: a un toque desde Inicio.
+          bloque(
+            TarjetaServicio(
+              icono: Icons.where_to_vote_outlined,
+              titulo: 'Consulte su lugar de votación',
+              descripcion:
+                  'Recinto y mesa donde le corresponde votar, con su número de cédula.',
+              destacada: true,
+              alTocar: () => context.push(Rutas.lugarVotacion),
+            ),
+          ),
+          separacionBloque,
           bloque(_Cuenta(sesion: sesion)),
           separacionBloque,
           bloque(
@@ -74,40 +86,94 @@ class PantallaInicio extends StatelessWidget {
   }
 }
 
-/// Logo oficial sobre fondo claro (sus letras son azul oscuro) y franja con el lema.
+/// Cabecera institucional: el degradado azul de la web y los documentos de TEC, el logo
+/// oficial sobre una insignia blanca (sus letras son azul oscuro), la sigla, el nombre y el
+/// lema. Continúa visualmente el splash animado.
 class _Identidad extends StatelessWidget {
   const _Identidad();
 
   @override
   Widget build(BuildContext context) {
     final texto = Theme.of(context).textTheme;
-    // Identidad plana: logo, nombre, subtítulo y lema, sin degradados ni sombras.
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(DisenoApp.lg),
-        child: Column(
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(DisenoApp.radio),
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [ColoresTribunal.primario, ColoresTribunal.primario800],
+          ),
+        ),
+        child: Stack(
           children: [
-            const LogoInstitucional(ancho: 150),
-            const SizedBox(height: DisenoApp.md),
-            Text(
-              ContenidoInstitucional.sigla,
-              textAlign: TextAlign.center,
-              style: texto.headlineSmall,
+            // Círculos decorativos de baja opacidad: profundidad sin recargar.
+            const Positioned(
+              right: -40,
+              top: -40,
+              child: _Circulo(diametro: 160),
             ),
-            const SizedBox(height: DisenoApp.xs),
-            Text(
-              ContenidoInstitucional.subtitulo,
-              textAlign: TextAlign.center,
-              style: texto.titleMedium,
+            const Positioned(
+              left: -30,
+              bottom: -50,
+              child: _Circulo(diametro: 120),
             ),
-            const SizedBox(height: DisenoApp.sm),
-            Text(
-              ContenidoInstitucional.lema,
-              textAlign: TextAlign.center,
-              style: texto.bodyMedium?.copyWith(
-                color: ColoresTribunal.primario,
-                fontWeight: FontWeight.w500,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                DisenoApp.lg,
+                DisenoApp.lg,
+                DisenoApp.lg,
+                DisenoApp.lg,
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(DisenoApp.sm),
+                    decoration: const BoxDecoration(
+                      color: ColoresTribunal.superficie,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const LogoInstitucional(ancho: 104),
+                  ),
+                  const SizedBox(height: DisenoApp.md),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      ContenidoInstitucional.sigla,
+                      textAlign: TextAlign.center,
+                      style: texto.headlineMedium?.copyWith(
+                        color: ColoresTribunal.sobreColor,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: DisenoApp.xs),
+                  Text(
+                    ContenidoInstitucional.subtitulo,
+                    textAlign: TextAlign.center,
+                    style: texto.titleMedium?.copyWith(
+                      color: ColoresTribunal.sobreColor,
+                    ),
+                  ),
+                  const SizedBox(height: DisenoApp.md),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: DisenoApp.md,
+                      vertical: DisenoApp.xs + 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: ColoresTribunal.sobreColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(DisenoApp.lg),
+                    ),
+                    child: Text(
+                      ContenidoInstitucional.lema,
+                      textAlign: TextAlign.center,
+                      style: texto.labelLarge?.copyWith(
+                        color: ColoresTribunal.sobreColor,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -115,6 +181,24 @@ class _Identidad extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Circulo extends StatelessWidget {
+  const _Circulo({required this.diametro});
+
+  final double diametro;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      width: diametro,
+      height: diametro,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: ColoresTribunal.sobreColor.withValues(alpha: 0.07),
+      ),
+    ),
+  );
 }
 
 /// Estado de la cuenta: iniciar sesión, entrar al Tribunal o cerrar sesión.

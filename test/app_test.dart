@@ -97,6 +97,9 @@ void main() {
 
     testWidgets('con un rol del módulo permite el acceso', (tester) async {
       await montarApp(tester, usuario: 'iglesia');
+      // Inicio tiene ahora la consulta de lugar de votación arriba: el botón queda más abajo.
+      await tester.ensureVisible(find.text('Tribunal Electoral'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Tribunal Electoral'));
       await tester.pumpAndSettle();
       expect(find.byType(PantallaTribunal), findsOneWidget);

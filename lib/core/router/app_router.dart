@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/pantalla_cambiar_clave.dart';
 import '../../features/auth/pantalla_iniciar_sesion.dart';
 import '../../features/inicio/pantalla_inicio.dart';
+import '../../features/lugar_votacion/pantalla_lugar_votacion.dart';
 import '../../features/organizacion/pantalla_organizacion.dart';
 import '../../features/servicios/pantalla_servicios.dart';
 import '../../features/tribunal/iglesia/pantalla_editar_miembro.dart';
@@ -23,6 +24,9 @@ abstract final class Rutas {
   static const String organizacion = '/organizacion';
   static const String servicios = '/servicios';
   static const String iniciarSesion = '/iniciar-sesion';
+
+  /// Consulta pública del lugar de votación por cédula (sin sesión).
+  static const String lugarVotacion = '/lugar-votacion';
   static const String cambiarClave = '/cambiar-clave';
   static const String tribunal = '/tribunal';
   static const String miMesa = '/tribunal/mesa';
@@ -90,6 +94,11 @@ GoRouter crearRouter(SesionController sesion) {
             ],
           ),
         ],
+      ),
+      // Pública: no requiere sesión (TEC la protege con desafío anti-robot y límites).
+      GoRoute(
+        path: Rutas.lugarVotacion,
+        builder: (context, estado) => const PantallaLugarVotacion(),
       ),
       GoRoute(
         path: Rutas.iniciarSesion,

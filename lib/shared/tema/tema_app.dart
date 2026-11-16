@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 import 'colores_semanticos.dart';
@@ -52,6 +53,21 @@ abstract final class TemaApp {
     );
     final t = base.textTheme;
     final textos = t.copyWith(
+      // Portada: splash y cabecera institucional de Inicio (sobre fondo azul se usa en blanco).
+      displaySmall: estilo(
+        t.displaySmall,
+        30,
+        FontWeight.w700,
+        ColoresTribunal.azulInstitucional,
+        alto: 1.15,
+      ),
+      headlineMedium: estilo(
+        t.headlineMedium,
+        26,
+        FontWeight.w700,
+        ColoresTribunal.azulInstitucional,
+        alto: 1.2,
+      ),
       // Título principal de pantalla.
       headlineSmall: estilo(
         t.headlineSmall,
@@ -76,10 +92,12 @@ abstract final class TemaApp {
         ColoresTribunal.textoFuerte,
         alto: 1.35,
       ),
+      // Subtítulo dentro de una tarjeta: mismo tamaño que el cuerpo pero en 700, para que la
+      // jerarquía se distinga del texto (antes 15/500, casi igual a bodyMedium 15/400).
       titleSmall: estilo(
         t.titleSmall,
         15,
-        FontWeight.w500,
+        FontWeight.w700,
         ColoresTribunal.textoFuerte,
         alto: 1.35,
       ),
@@ -98,10 +116,10 @@ abstract final class TemaApp {
         ColoresTribunal.texto,
         alto: 1.45,
       ),
-      // Secundario / caption: nunca menos de 13.
+      // Secundario: 14 (antes 13). Es el estilo más usado en listas; en 13 resultaba denso.
       bodySmall: estilo(
         t.bodySmall,
-        13,
+        14,
         FontWeight.w400,
         ColoresTribunal.textoSecundario,
         alto: 1.4,
@@ -119,10 +137,11 @@ abstract final class TemaApp {
         FontWeight.w500,
         ColoresTribunal.texto,
       ),
+      // Etiqueta secundaria (metadatos): 13/400, distinta de labelMedium 13/500 (antes iguales).
       labelSmall: estilo(
         t.labelSmall,
         13,
-        FontWeight.w500,
+        FontWeight.w400,
         ColoresTribunal.textoSecundario,
       ),
     );
@@ -147,18 +166,24 @@ abstract final class TemaApp {
         space: 1,
         thickness: 1,
       ),
-      appBarTheme: const AppBarTheme(
+      // Título de la barra superior dentro de la escala (titleLarge, 20/700) en azul institucional.
+      appBarTheme: AppBarTheme(
         backgroundColor: ColoresTribunal.superficie,
         foregroundColor: ColoresTribunal.azulInstitucional,
         elevation: 0,
         scrolledUnderElevation: 1,
         centerTitle: false,
-        titleTextStyle: TextStyle(
-          fontFamily: familia,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
+        titleTextStyle: textos.titleLarge?.copyWith(
           color: ColoresTribunal.azulInstitucional,
         ),
+      ),
+      // Transiciones entre pantallas: deslizamiento con desvanecido en Android (estilo actual de
+      // Material) y el gesto nativo en iOS. Flutter las desactiva si el sistema pide reducir animaciones.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        },
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
