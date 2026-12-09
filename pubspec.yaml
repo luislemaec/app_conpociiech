@@ -3,7 +3,7 @@ description: "App institucional CONPOCIIECH"
 publish_to: 'none'
 
 # versionName+versionCode (Android) / CFBundleShortVersionString+CFBundleVersion (iOS).
-version: 1.0.1+2
+version: 1.0.2+3
 
 environment:
   sdk: ^3.12.0
@@ -24,6 +24,9 @@ dependencies:
   # SHA-256 para resolver el desafío anti-robot de la consulta de lugar de votación
   # (paquete oficial del equipo de Dart; ya estaba en el proyecto como dependencia transitiva).
   crypto: ^3.0.6
+  # Actualización desde Google Play dentro de la App (Play In-App Updates) y versionCode instalado.
+  in_app_update: ^4.2.3
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:

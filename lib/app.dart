@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'core/actualizacion/actualizacion_app.dart';
 import 'core/api/cliente_api.dart';
 import 'core/api/cliente_http.dart';
 import 'core/config/entorno.dart';
@@ -28,7 +29,11 @@ class AppConpociiech extends StatefulWidget {
     this.cliente,
     this.proveedorPush = const ProveedorPushInactivo(),
     this.splashAnimado = true,
+    this.tienda,
   });
+
+  /// Google Play para actualizar la App; por defecto según la plataforma (inactiva en pruebas).
+  final TiendaApp? tienda;
 
   final Entorno entorno;
 
@@ -63,6 +68,11 @@ class _AppConpociiechState extends State<AppConpociiech> {
   late final ApiTribunal _apiTribunal = ApiTribunal(_cliente, _sesion);
   late final ApiLugarVotacion _apiLugar = ApiLugarVotacion(_cliente);
   late final GoRouter _router = crearRouter(_sesion);
+  late final ControladorActualizacion _actualizacion = ControladorActualizacion(
+    cliente: _cliente,
+    tienda: widget.tienda ?? tiendaDePlataforma(),
+  );
+  EstadoActualizacion _estadoAvisado = EstadoActualizacion.ninguna;
   late final AppLifecycleListener _ciclo;
   late final ControladorPush _push;
   final _mensajes = GlobalKey<ScaffoldMessengerState>();
@@ -72,7 +82,15 @@ class _AppConpociiechState extends State<AppConpociiech> {
   void initState() {
     super.initState();
     // Al volver a la App se comprueba la inactividad (15 minutos, como la web).
-    _ciclo = AppLifecycleListener(onResume: () => _sesion.registrarActividad());
+    _ciclo = AppLifecycleListener(
+      onResume: () {
+        _sesion.registrarActividad();
+        _actualizacion.revisar();
+      },
+    );
+    // Versión nueva en Google Play: se avisa sin interrumpir u obliga si TEC lo indica.
+    _actualizacion.addListener(_avisarActualizacion);
+    _actualizacion.revisar();
     _push = ControladorPush(
       proveedor: widget.proveedorPush,
       sesion: _sesion,
@@ -103,6 +121,37 @@ class _AppConpociiechState extends State<AppConpociiech> {
       );
   }
 
+  /// Aviso no bloqueante de la actualización opcional: descargar y, al terminar, reiniciar.
+  void _avisarActualizacion() {
+    final estado = _actualizacion.estado;
+    if (estado == _estadoAvisado) return;
+    _estadoAvisado = estado;
+    final (texto, accion) = switch (estado) {
+      EstadoActualizacion.disponible => (
+        'Hay una nueva versión de la App.',
+        'Actualizar',
+      ),
+      EstadoActualizacion.lista => (
+        'Actualización descargada. Reinicie la App para instalarla.',
+        'Reiniciar',
+      ),
+      _ => (null, null),
+    };
+    if (texto == null) return;
+    _mensajes.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(texto),
+          duration: const Duration(seconds: 10),
+          action: SnackBarAction(
+            label: accion!,
+            onPressed: _actualizacion.actualizar,
+          ),
+        ),
+      );
+  }
+
   /// Solo rutas internas conocidas; la guarda exige sesión y rol como en cualquier navegación.
   void _abrir(String? ruta) {
     if (ruta != null) _router.go(destinoSeguro(ruta, _sesion));
@@ -114,6 +163,9 @@ class _AppConpociiechState extends State<AppConpociiech> {
       s.cancel();
     }
     _push.dispose();
+    _actualizacion
+      ..removeListener(_avisarActualizacion)
+      ..dispose();
     _ciclo.dispose();
     _router.dispose();
     if (widget.sesion == null) _sesion.dispose();
@@ -143,7 +195,22 @@ class _AppConpociiechState extends State<AppConpociiech> {
           // El splash animado se superpone a la App ya construida: no retrasa la carga.
           child: SplashAnimado(
             activo: widget.splashAnimado,
-            child: hijo ?? const SizedBox.shrink(),
+            // Actualización obligatoria (versión mínima de TEC): cubre la App hasta actualizar.
+            child: ListenableBuilder(
+              listenable: _actualizacion,
+              builder: (context, _) => Stack(
+                children: [
+                  hijo ?? const SizedBox.shrink(),
+                  if (_actualizacion.estado == EstadoActualizacion.obligatoria)
+                    Positioned.fill(
+                      child: PantallaActualizacionObligatoria(
+                        mensaje: _actualizacion.mensaje,
+                        actualizar: _actualizacion.actualizar,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
