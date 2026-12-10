@@ -87,6 +87,21 @@ String? normalizarCedula(String valor) {
   return RegExp(r'^\d{10}$').hasMatch(limpia) ? limpia : null;
 }
 
+/// Hasta cuándo se puede consultar el lugar de votación en la App (lo decide TEC).
+class DisponibilidadLugar {
+  const DisponibilidadLugar({
+    required this.disponible,
+    this.hasta,
+    required this.mensaje,
+  });
+
+  final bool disponible;
+  final DateTime? hasta;
+
+  /// Texto para el usuario cuando la consulta ya cerró.
+  final String mensaje;
+}
+
 /// Consulta pública del lugar de votación (sin sesión). Pide un desafío, lo resuelve en segundo
 /// plano y consulta. TEC exige un tiempo mínimo entre emitir el desafío y usarlo (frena robots):
 /// si el usuario consulta muy rápido se espera lo que falte. Si el desafío venció o ya se usó,
@@ -96,15 +111,67 @@ class ApiLugarVotacion {
     this._cliente, {
     this.esperaMinima = const Duration(milliseconds: 1700),
     Future<int?> Function((String, String, int))? resolver,
-  }) : _resolver = resolver ?? ((datos) => compute(resolverDesafio, datos));
+    DateTime Function()? ahora,
+  }) : _resolver = resolver ?? ((datos) => compute(resolverDesafio, datos)),
+       _ahora = ahora ?? DateTime.now;
 
   final ClienteApi _cliente;
 
   /// Algo más que el mínimo de TEC (1,5 s) para absorber diferencias de reloj y de red.
   final Duration esperaMinima;
   final Future<int?> Function((String, String, int)) _resolver;
+  final DateTime Function() _ahora;
 
   static const String _ruta = '/publico/lugar-votacion';
+
+  /// Texto si TEC no envía el suyo.
+  static const String mensajeCerrada =
+      'La consulta del lugar de votación en la App estuvo disponible hasta el fin del '
+      'sufragio. Para más información, comuníquese con el Tribunal Electoral.';
+
+  DisponibilidadLugar? _disponibilidad;
+  DateTime? _consultadaEn;
+
+  /// Disponibilidad según TEC: hasta el fin del sufragio del cronograma (memoria de 60 s, como
+  /// la caché de TEC). Sin respuesta de TEC decide con el último fin conocido y el reloj del
+  /// teléfono; si nunca lo recibió, deja consultar (TEC rechaza igual después del sufragio).
+  Future<DisponibilidadLugar> disponibilidad({bool forzar = false}) async {
+    final ahora = _ahora();
+    final previa = _disponibilidad;
+    if (!forzar &&
+        previa != null &&
+        _consultadaEn != null &&
+        ahora.difference(_consultadaEn!) < const Duration(seconds: 60)) {
+      return previa;
+    }
+    try {
+      final json = await _cliente.enviar('GET', '$_ruta/disponibilidad');
+      if (json == null) throw const SinConexion();
+      _disponibilidad = DisponibilidadLugar(
+        disponible: json['disponible'] as bool? ?? true,
+        hasta: DateTime.tryParse(json['hasta'] as String? ?? ''),
+        mensaje: json['mensaje'] as String? ?? mensajeCerrada,
+      );
+      _consultadaEn = ahora;
+    } catch (_) {
+      _disponibilidad = disponibilidadLocal();
+      _consultadaEn = null; // se vuelve a preguntar a TEC la próxima vez
+    }
+    return _disponibilidad!;
+  }
+
+  /// Estimación sin TEC con el último fin del sufragio conocido; sin él, abierta.
+  DisponibilidadLugar disponibilidadLocal() {
+    final previa = _disponibilidad;
+    final hasta = previa?.hasta;
+    return DisponibilidadLugar(
+      disponible: hasta == null
+          ? (previa?.disponible ?? true)
+          : _ahora().isBefore(hasta),
+      hasta: hasta,
+      mensaje: previa?.mensaje ?? mensajeCerrada,
+    );
+  }
 
   /// [alVerificar] avisa a la pantalla cuando empieza la verificación y la consulta.
   Future<ResultadoLugar> consultar(

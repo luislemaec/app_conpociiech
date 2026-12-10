@@ -195,10 +195,18 @@ class ApiTribunal {
   );
 
   /// Marca como datos oficiales lo registrado, tras confirmar el cotejo con el acta física.
-  Future<DetalleMesa> validarActa(int mesaId) => _revisarActa(
-    '/tribunal/proceso/mesas/$mesaId/acta-fisica/validacion',
-    {'cotejoConfirmado': true},
-  );
+  /// Con diferencia de papeletas TEC exige [motivoCuadre] (uno de
+  /// [DetalleMesa.motivosCuadre]) y [detalleCuadre] con «Otro».
+  Future<DetalleMesa> validarActa(
+    int mesaId, {
+    String? motivoCuadre,
+    String? detalleCuadre,
+  }) => _revisarActa('/tribunal/proceso/mesas/$mesaId/acta-fisica/validacion', {
+    'cotejoConfirmado': true,
+    'motivoCuadre': ?motivoCuadre,
+    if (detalleCuadre != null && detalleCuadre.trim().isNotEmpty)
+      'detalleCuadre': detalleCuadre.trim(),
+  });
 
   /// Observa o rechaza el acta con un motivo; la mesa vuelve al Presidente.
   Future<DetalleMesa> devolverActa(
@@ -607,6 +615,8 @@ class DetalleMesa {
     this.observacionConteo,
     this.actaFisica,
     this.fase,
+    this.motivosCuadre = const [],
+    this.motivoCuadreConDetalle,
   });
 
   factory DetalleMesa.desdeJson(Map<String, dynamic> j) => DetalleMesa(
@@ -641,6 +651,11 @@ class DetalleMesa {
         : ActaFisicaInfo.desdeJson(j['actaFisica'] as Map<String, dynamic>),
     puedeRevisarActa: j['puedeRevisarActa'] as bool? ?? false,
     fase: FaseEscrutinio.opcional(j['fase']),
+    motivosCuadre: [
+      for (final m in (j['motivosCuadre'] as List<dynamic>? ?? const []))
+        if (m is String) m,
+    ],
+    motivoCuadreConDetalle: j['motivoCuadreConDetalle'] as String?,
   );
 
   final Ubicacion ubicacion;
@@ -661,6 +676,15 @@ class DetalleMesa {
   /// Mesa cerrada con acta física vigente aún no validada (lo decide TEC).
   final bool puedeRevisarActa;
   final FaseEscrutinio? fase;
+
+  /// Motivos de TEC para justificar la diferencia de papeletas al validar; vacío si cuadra.
+  final List<String> motivosCuadre;
+
+  /// Motivo que exige detalle («Otro»).
+  final String? motivoCuadreConDetalle;
+
+  /// El Tribunal debe justificar la diferencia de papeletas para validar.
+  bool get requiereJustificarCuadre => motivosCuadre.isNotEmpty;
 }
 
 class AvanceMesa {

@@ -90,8 +90,11 @@ void main() {
     await tester.tap(find.text('MESA 8'));
     await esperar(tester);
     expect(find.byType(PantallaDetalleMesa), findsOneWidget);
-    expect(find.text('Ortiz Carla'), findsOneWidget);
     expect(find.text('0 (cuadrado)'), findsOneWidget);
+    // La junta es dato secundario: va plegada.
+    expect(find.text('Ortiz Carla'), findsNothing);
+    await tocar(tester, 'Junta Receptora del Voto');
+    expect(find.text('Ortiz Carla'), findsOneWidget);
   });
 
   testWidgets(
@@ -121,7 +124,10 @@ void main() {
     tester,
   ) async {
     await montar(tester, 'tribunal', Rutas.detalleMesa(8));
-    await tocar(tester, 'Observar');
+    await tester.tap(find.text('Devolver'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Observar'));
+    await tester.pumpAndSettle();
     final observar = enDialogo(find.widgetWithText(FilledButton, 'Observar'));
     expect(
       tester.widget<FilledButton>(observar).onPressed,
@@ -156,8 +162,8 @@ void main() {
     );
     expect(find.text('Ver foto del acta'), findsOneWidget);
     expect(find.text('Validar como dato oficial'), findsNothing);
-    expect(find.text('Observar'), findsNothing);
-    expect(find.text('Rechazar'), findsNothing);
+    expect(find.text('Devolver'), findsNothing);
+    expect(find.text('Revisar acta'), findsNothing);
   });
 
   test('si el Administrador intenta validar, TEC lo rechaza', () async {
@@ -169,6 +175,72 @@ void main() {
     );
     expect(tec.revisionMesa8, 'PENDIENTE_REVISION');
   });
+
+  testWidgets(
+    'el Tribunal coteja en el visor y valida desde ahí (el visor se cierra)',
+    (tester) async {
+      await montar(tester, 'tribunal', Rutas.detalleMesa(8));
+      await tocar(tester, 'Revisar acta');
+      await esperar(tester);
+      expect(find.text('Acta · MESA 8'), findsOneWidget);
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      // El conteo registrado acompaña a la foto.
+      expect(find.text('Conteo registrado'), findsOneWidget);
+      expect(find.text('LISTA 1'), findsOneWidget);
+
+      await tester.tap(find.text('Validar como dato oficial'));
+      await tester.pumpAndSettle();
+      await tester.tap(enDialogo(find.byType(CheckboxListTile)));
+      await tester.pumpAndSettle();
+      await tester.tap(enDialogo(find.widgetWithText(FilledButton, 'Validar')));
+      await esperar(tester);
+      expect(tec.revisionMesa8, 'VALIDADA');
+      expect(find.byType(InteractiveViewer), findsNothing);
+      expect(find.text('Validada: dato oficial'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'si las papeletas no cuadran, validar exige el motivo (y detalle con «Otro»)',
+    (tester) async {
+      tec.cuadreMesa8 = 2;
+      await montar(tester, 'tribunal', Rutas.detalleMesa(8));
+      expect(find.text('2 (no cuadra)'), findsOneWidget);
+      await tester.tap(find.text('Validar como dato oficial'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('no cuadran con el padrón: faltan 2'),
+        findsOneWidget,
+      );
+      final validar = enDialogo(find.widgetWithText(FilledButton, 'Validar'));
+      await tester.tap(enDialogo(find.byType(CheckboxListTile)));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<FilledButton>(validar).onPressed,
+        isNull,
+        reason: 'sin motivo no se valida',
+      );
+      await tester.tap(find.text('Motivo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Otro').last);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<FilledButton>(validar).onPressed,
+        isNull,
+        reason: '«Otro» exige detalle',
+      );
+      await tester.enterText(
+        enDialogo(find.byType(TextField)),
+        'Kit incompleto',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(validar);
+      await esperar(tester);
+      expect(tec.revisionMesa8, 'VALIDADA');
+      expect(tec.motivoCuadreMesa8, 'Otro');
+      expect(tec.detalleCuadreMesa8, 'Kit incompleto');
+    },
+  );
 
   testWidgets('ver la foto descarga el acta de TEC', (tester) async {
     await montar(tester, 'admin', Rutas.detalleMesa(8));

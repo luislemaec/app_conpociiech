@@ -79,6 +79,48 @@ void main() {
       expect(find.text('Tribunal Electoral'), findsNothing);
     });
 
+    testWidgets(
+      'Proceso electoral 2026: lugar de votación, iniciar sesión y servicios, en ese orden',
+      (tester) async {
+        await montarApp(tester);
+        await tester.runAsync(() => pumpEventQueue());
+        await tester.pumpAndSettle();
+        expect(find.text('Proceso electoral 2026'), findsOneWidget);
+        expect(find.text('Mi cuenta'), findsNothing);
+        double y(String texto) => tester.getTopLeft(find.text(texto)).dy;
+        expect(y('Consultar lugar de votación'), lessThan(y('Iniciar sesión')));
+        expect(y('Iniciar sesión'), lessThan(y('Ver servicios electorales')));
+        final consultar = tester.widget<ButtonStyleButton>(
+          find.ancestor(
+            of: find.text('Consultar lugar de votación'),
+            matching: find.bySubtype<ButtonStyleButton>(),
+          ),
+        );
+        expect(consultar.onPressed, isNotNull);
+      },
+    );
+
+    testWidgets(
+      'terminado el sufragio, «Consultar lugar de votación» se deshabilita',
+      (tester) async {
+        tec.consultaLugarDisponible = false;
+        await montarApp(tester);
+        await tester.runAsync(() => pumpEventQueue());
+        await tester.pumpAndSettle();
+        final consultar = tester.widget<ButtonStyleButton>(
+          find.ancestor(
+            of: find.text('Consultar lugar de votación'),
+            matching: find.bySubtype<ButtonStyleButton>(),
+          ),
+        );
+        expect(consultar.onPressed, isNull);
+        expect(
+          find.textContaining('13 de diciembre a las 16H00'),
+          findsOneWidget,
+        );
+      },
+    );
+
     testWidgets('«Iniciar sesión» abre el formulario', (tester) async {
       await montarApp(tester);
       await tocarYEsperar(tester, find.text('Iniciar sesión'));

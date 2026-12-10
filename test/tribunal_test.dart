@@ -805,12 +805,16 @@ void main() {
         expect(find.text(opcion), findsOneWidget, reason: opcion);
       }
 
+      await tester.ensureVisible(find.text('Validación (1)'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Validación (1)'));
       await tester.pumpAndSettle();
       expect(find.text('1 de 2 mesas'), findsOneWidget);
       expect(find.text('MESA 8'), findsOneWidget);
       expect(find.text('MESA 7'), findsNothing);
 
+      await tester.ensureVisible(find.text('Cierre (0)'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Cierre (0)'));
       await tester.pumpAndSettle();
       expect(
@@ -818,10 +822,50 @@ void main() {
         findsOneWidget,
       );
 
+      await tester.ensureVisible(find.text('Todas (2)'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Todas (2)'));
       await tester.pumpAndSettle();
       expect(find.text('2 de 2 mesas'), findsOneWidget);
     });
+
+    testWidgets(
+      'avance de mesas: cantón y recinto en una hoja que se oculta al aplicar',
+      (tester) async {
+        await montar(tester, 'tribunal');
+        await ir(tester, Rutas.avanceMesas);
+        // La lista está a la vista; los filtros de ubicación no ocupan la pantalla.
+        expect(find.text('Cantón'), findsNothing);
+        expect(find.text('0 validadas · 0 %'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Filtros'));
+        await tester.pumpAndSettle();
+        expect(find.text('Cantón'), findsOneWidget);
+        expect(find.text('Ver 2 mesas'), findsOneWidget);
+
+        await tester.tap(find.text('Cantón'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Guano').last);
+        await tester.pumpAndSettle();
+        expect(find.text('Ver 1 mesa'), findsOneWidget);
+        await tester.tap(find.text('Ver 1 mesa'));
+        await tester.pumpAndSettle();
+
+        // Hoja cerrada: queda el chip del filtro y el contador en el botón.
+        expect(find.text('Recinto'), findsNothing);
+        expect(find.byTooltip('Filtros, 1 activo'), findsOneWidget);
+        expect(find.widgetWithText(InputChip, 'Guano'), findsOneWidget);
+        expect(find.text('1 de 2 mesas'), findsOneWidget);
+        expect(find.text('MESA 8'), findsOneWidget);
+        expect(find.text('MESA 7'), findsNothing);
+        expect(find.text('Todas (1)'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Quitar filtro'));
+        await tester.pumpAndSettle();
+        expect(find.text('2 de 2 mesas'), findsOneWidget);
+        expect(find.byTooltip('Filtros'), findsOneWidget);
+      },
+    );
 
     testWidgets('resultados consolidados', (tester) async {
       await montar(tester, 'tribunal');

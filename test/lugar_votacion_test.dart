@@ -14,9 +14,12 @@ import 'package:provider/provider.dart';
 
 /// TEC simulado para la consulta pública: emite un desafío con número 42 y responde la consulta.
 class _TecLugar {
-  _TecLugar({this.fallarVerificacionUnaVez = false});
+  _TecLugar({this.fallarVerificacionUnaVez = false, this.disponible});
 
   final bool fallarVerificacionUnaVez;
+
+  /// null: TEC sin el endpoint de disponibilidad (versión anterior o sin conexión).
+  final bool? disponible;
   int desafios = 0;
   int consultas = 0;
   Map<String, dynamic>? ultimoCuerpo;
@@ -30,6 +33,28 @@ class _TecLugar {
     Uri.parse('https://tribunal.test/api/v1'),
     cliente: MockClient((peticion) async {
       final ruta = peticion.url.path;
+      const cerrada =
+          'La consulta del lugar de votación en la App estuvo disponible hasta el 13 de diciembre a las 16H00.';
+      if (ruta.endsWith('/publico/lugar-votacion/disponibilidad') &&
+          disponible != null) {
+        return http.Response(
+          jsonEncode({
+            'disponible': disponible,
+            'hasta': '2026-12-13T16:00-05:00',
+            'mensaje': cerrada,
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (disponible == false &&
+          (ruta.endsWith('/desafio') || ruta.endsWith('/lugar-votacion'))) {
+        return http.Response(
+          jsonEncode({'codigo': 'CONSULTA_CERRADA', 'mensaje': cerrada}),
+          403,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
       if (ruta.endsWith('/publico/lugar-votacion/desafio')) {
         desafios++;
         return http.Response(
@@ -88,11 +113,26 @@ class _TecLugar {
   );
 }
 
-ApiLugarVotacion _api(_TecLugar tec) => ApiLugarVotacion(
+/// Reloj fijo antes del fin del sufragio: las pruebas no dependen de la fecha real.
+ApiLugarVotacion _api(_TecLugar tec, {DateTime? ahora}) => ApiLugarVotacion(
   tec.api,
   esperaMinima: Duration.zero,
   resolver: (datos) async => resolverDesafio(datos),
+  ahora: () => ahora ?? DateTime.utc(2026, 12, 10, 12),
 );
+
+Future<void> _montarPantalla(WidgetTester tester, ApiLugarVotacion api) async {
+  await tester.pumpWidget(
+    Provider<ApiLugarVotacion>.value(
+      value: api,
+      child: MaterialApp(
+        theme: TemaApp.claro,
+        home: const PantallaLugarVotacion(),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
 
 void main() {
   test('la cédula debe tener exactamente 10 dígitos', () {
@@ -183,6 +223,90 @@ void main() {
     expect(find.text('La cédula no consta en el padrón.'), findsOneWidget);
   });
 
+  group('consulta en la App hasta el fin del sufragio', () {
+    test('TEC decide la disponibilidad', () async {
+      final abierta = await _api(_TecLugar(disponible: true)).disponibilidad();
+      expect(abierta.disponible, isTrue);
+      final cerrada = await _api(_TecLugar(disponible: false)).disponibilidad();
+      expect(cerrada.disponible, isFalse);
+      expect(cerrada.mensaje, contains('13 de diciembre a las 16H00'));
+    });
+
+    test('sin respuesta de TEC usa el último fin del sufragio conocido', () async {
+      // Sin haber recibido nunca la fecha: deja consultar (TEC decide al consultar).
+      expect((await _api(_TecLugar()).disponibilidad()).disponible, isTrue);
+
+      // Recibió el fin (abierta) y luego se queda sin conexión pasado ese momento.
+      var ahora = DateTime.utc(2026, 12, 13, 20, 59);
+      var conectado = true;
+      final api = ApiLugarVotacion(
+        ClienteApi(
+          Uri.parse('https://tribunal.test/api/v1'),
+          cliente: MockClient((_) async {
+            if (!conectado) throw http.ClientException('sin red');
+            return http.Response(
+              jsonEncode({
+                'disponible': true,
+                'hasta': '2026-12-13T16:00:00-05:00',
+                'mensaje': 'Cerrada.',
+              }),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }),
+        ),
+        ahora: () => ahora,
+      );
+      expect((await api.disponibilidad()).disponible, isTrue);
+      conectado = false;
+      ahora = DateTime.utc(2026, 12, 13, 21);
+      final sinRed = await api.disponibilidad(forzar: true);
+      expect(
+        sinRed.disponible,
+        isFalse,
+        reason: '16H00 de Ecuador = 21:00 UTC',
+      );
+      expect(sinRed.mensaje, 'Cerrada.');
+    });
+
+    testWidgets('pantalla: cerrada, no permite consultar y lo explica', (
+      tester,
+    ) async {
+      final tec = _TecLugar(disponible: false);
+      await _montarPantalla(tester, _api(tec));
+      expect(find.textContaining('estuvo disponible hasta'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Consultar'),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(tec.desafios, 0);
+    });
+
+    testWidgets('pantalla: si TEC ya cerró al consultar, muestra su aviso', (
+      tester,
+    ) async {
+      // El teléfono cree que sigue abierta (sin endpoint), pero TEC rechaza la consulta.
+      final tec = _TecLugarCerradaEnConsulta();
+      await _montarPantalla(tester, _api(tec));
+      await tester.enterText(find.byType(TextFormField), '0602720963');
+      await tester.tap(find.widgetWithText(FilledButton, 'Consultar'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('estuvo disponible hasta'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Consultar'),
+            )
+            .onPressed,
+        isNull,
+      );
+    });
+  });
+
   testWidgets(
     'splash animado: se muestra, se omite con un toque y desaparece',
     (tester) async {
@@ -199,5 +323,27 @@ void main() {
       expect(find.text('CONPOCIIECH'), findsNothing);
       expect(find.text('contenido'), findsOneWidget);
     },
+  );
+}
+
+/// TEC sin endpoint de disponibilidad que ya rechaza la consulta (403 CONSULTA_CERRADA).
+class _TecLugarCerradaEnConsulta extends _TecLugar {
+  @override
+  ClienteApi get api => ClienteApi(
+    Uri.parse('https://tribunal.test/api/v1'),
+    cliente: MockClient((peticion) async {
+      if (peticion.url.path.endsWith('/desafio')) {
+        return http.Response(
+          jsonEncode({
+            'codigo': 'CONSULTA_CERRADA',
+            'mensaje':
+                'La consulta del lugar de votación en la App estuvo disponible hasta el 13 de diciembre a las 16H00.',
+          }),
+          403,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response('', 404);
+    }),
   );
 }

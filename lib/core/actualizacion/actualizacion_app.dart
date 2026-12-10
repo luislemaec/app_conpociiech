@@ -143,7 +143,8 @@ class ControladorActualizacion extends ChangeNotifier {
   EstadoActualizacion get estado => _estado;
 
   /// Texto de TEC para la actualización obligatoria.
-  String mensaje = 'Hay una nueva versión de la App CONPOCIIECH. Actualícela para continuar.';
+  String mensaje =
+      'Hay una nueva versión de la App CONPOCIIECH. Actualícela para continuar.';
 
   DateTime? _ultimaRevision;
   bool _revisando = false;

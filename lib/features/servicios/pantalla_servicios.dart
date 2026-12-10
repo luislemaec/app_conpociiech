@@ -8,6 +8,7 @@ import '../../core/sesion/sesion_controller.dart';
 import '../../shared/tema/diseno_app.dart';
 import '../../shared/widgets/componentes_institucionales.dart';
 import '../../shared/widgets/entrada_animada.dart';
+import '../lugar_votacion/acceso_lugar_votacion.dart';
 import '../organizacion/contenido_institucional.dart';
 
 /// Servicios: acceso al sistema TEC (Tribunal Electoral) y a la cuenta del usuario.
@@ -45,14 +46,22 @@ class PantallaServicios extends StatelessWidget {
               children: [
                 const Text(ContenidoInstitucional.procesoElectoral),
                 const SizedBox(height: DisenoApp.md),
-                // Pública: cualquier elector, sin iniciar sesión.
-                TarjetaServicio(
-                  icono: Icons.where_to_vote_outlined,
-                  titulo: 'Consulte su lugar de votación',
-                  descripcion:
-                      'Recinto y mesa donde le corresponde votar, con su número de cédula.',
-                  destacada: true,
-                  alTocar: () => context.push(Rutas.lugarVotacion),
+                // Pública: cualquier elector, sin iniciar sesión, hasta el fin del sufragio (TEC).
+                AccesoLugarVotacion(
+                  construir: (context, disponibilidad) => TarjetaServicio(
+                    icono: Icons.where_to_vote_outlined,
+                    titulo: 'Consulte su lugar de votación',
+                    descripcion: disponibilidad.disponible
+                        ? 'Recinto y mesa donde le corresponde votar, con su número de cédula.'
+                        : disponibilidad.mensaje,
+                    destacada: disponibilidad.disponible,
+                    etiqueta: disponibilidad.disponible
+                        ? null
+                        : 'Consulta cerrada',
+                    alTocar: disponibilidad.disponible
+                        ? () => context.push(Rutas.lugarVotacion)
+                        : null,
+                  ),
                 ),
                 const SizedBox(height: DisenoApp.sm),
                 _AccesoTribunal(sesion: sesion),

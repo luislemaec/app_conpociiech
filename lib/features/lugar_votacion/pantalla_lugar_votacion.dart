@@ -28,7 +28,23 @@ class _PantallaLugarVotacionState extends State<PantallaLugarVotacion> {
   ResultadoLugar? _resultado;
   String? _error;
 
+  /// Si ya pasó el fin del sufragio (TEC), el formulario queda deshabilitado con el aviso.
+  late DisponibilidadLugar _disponibilidad = context
+      .read<ApiLugarVotacion>()
+      .disponibilidadLocal();
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<ApiLugarVotacion>().disponibilidad().then((d) {
+      if (mounted) setState(() => _disponibilidad = d);
+    });
+  }
+
   bool get _ocupado => _fase == _Fase.verificando || _fase == _Fase.consultando;
+
+  /// Ocupado o fuera del plazo de consulta.
+  bool get _deshabilitado => _ocupado || !_disponibilidad.disponible;
 
   @override
   void dispose() {
@@ -63,6 +79,14 @@ class _PantallaLugarVotacionState extends State<PantallaLugarVotacion> {
         _fase = _Fase.listo;
       });
     } on ErrorApi catch (e) {
+      if (e.codigo == 'CONSULTA_CERRADA' && mounted) {
+        setState(
+          () => _disponibilidad = DisponibilidadLugar(
+            disponible: false,
+            mensaje: e.mensaje,
+          ),
+        );
+      }
       _mostrarError(e.mensaje);
     } on SinConexion {
       _mostrarError(SinConexion.mensaje);
@@ -140,7 +164,7 @@ class _PantallaLugarVotacionState extends State<PantallaLugarVotacion> {
             children: [
               TextFormField(
                 controller: _cedula,
-                enabled: !_ocupado,
+                enabled: !_deshabilitado,
                 keyboardType: TextInputType.number,
                 textInputAction: TextInputAction.search,
                 autofillHints: const <String>[],
@@ -154,11 +178,11 @@ class _PantallaLugarVotacionState extends State<PantallaLugarVotacion> {
                 validator: (valor) => normalizarCedula(valor ?? '') == null
                     ? 'La cédula debe tener 10 dígitos numéricos.'
                     : null,
-                onFieldSubmitted: (_) => _ocupado ? null : _consultar(),
+                onFieldSubmitted: (_) => _deshabilitado ? null : _consultar(),
               ),
               const SizedBox(height: DisenoApp.sm),
               FilledButton.icon(
-                onPressed: _ocupado ? null : _consultar,
+                onPressed: _deshabilitado ? null : _consultar,
                 icon: _ocupado
                     ? const SizedBox.square(
                         dimension: 18,
@@ -197,6 +221,14 @@ class _PantallaLugarVotacionState extends State<PantallaLugarVotacion> {
   }
 
   Widget _respuesta(BuildContext context) {
+    if (!_disponibilidad.disponible && _error == null) {
+      return _Aviso(
+        key: const ValueKey('cerrada'),
+        icono: Icons.event_busy_outlined,
+        color: ColoresTribunal.informacion,
+        texto: _disponibilidad.mensaje,
+      );
+    }
     if (_error != null) {
       return _Aviso(
         key: const ValueKey('error'),

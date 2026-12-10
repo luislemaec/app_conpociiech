@@ -9,10 +9,12 @@ import '../../shared/tema/diseno_app.dart';
 import '../../shared/widgets/componentes_institucionales.dart';
 import '../../shared/widgets/entrada_animada.dart';
 import '../../shared/widgets/logo_institucional.dart';
+import '../../shared/widgets/etiquetas.dart';
+import '../lugar_votacion/acceso_lugar_votacion.dart';
 import '../organizacion/contenido_institucional.dart';
 
-/// Inicio público: identidad oficial, acceso a la cuenta y accesos a Organización y
-/// Servicios. Solo contenido publicado por la organización (ver [ContenidoInstitucional]).
+/// Inicio público: identidad oficial, el proceso electoral (lugar de votación, cuenta y
+/// servicios) y accesos a Organización y Servicios. Solo contenido publicado por la organización (ver [ContenidoInstitucional]).
 class PantallaInicio extends StatelessWidget {
   const PantallaInicio({super.key});
 
@@ -31,35 +33,8 @@ class PantallaInicio extends StatelessWidget {
         children: [
           bloque(const _Identidad()),
           separacionBloque,
-          // Servicio público más usado en periodo electoral: a un toque desde Inicio.
-          bloque(
-            TarjetaServicio(
-              icono: Icons.where_to_vote_outlined,
-              titulo: 'Consulte su lugar de votación',
-              descripcion:
-                  'Recinto y mesa donde le corresponde votar, con su número de cédula.',
-              destacada: true,
-              alTocar: () => context.push(Rutas.lugarVotacion),
-            ),
-          ),
-          separacionBloque,
-          bloque(_Cuenta(sesion: sesion)),
-          separacionBloque,
-          bloque(
-            SeccionCard(
-              icono: Icons.how_to_vote_outlined,
-              titulo: 'Proceso electoral 2026',
-              children: [
-                const Text(ContenidoInstitucional.procesoElectoral),
-                const SizedBox(height: DisenoApp.md),
-                OutlinedButton.icon(
-                  onPressed: () => context.go(Rutas.servicios),
-                  icon: const Icon(Icons.apps_outlined),
-                  label: const Text('Ver servicios electorales'),
-                ),
-              ],
-            ),
-          ),
+          // Todo lo del proceso electoral en una sola tarjeta, en orden de uso.
+          bloque(_ProcesoElectoral(sesion: sesion)),
           separacionBloque,
           bloque(
             TarjetaServicio(
@@ -201,47 +176,109 @@ class _Circulo extends StatelessWidget {
   );
 }
 
-/// Estado de la cuenta: iniciar sesión, entrar al Tribunal o cerrar sesión.
-class _Cuenta extends StatelessWidget {
-  const _Cuenta({required this.sesion});
+/// Proceso electoral 2026: 1) consultar el lugar de votación (hasta el fin del sufragio que
+/// publica TEC), 2) iniciar sesión —o, con sesión, entrar al Tribunal Electoral— y
+/// 3) ver los servicios electorales. Con sesión iniciada, el usuario y «Cerrar sesión» al pie.
+class _ProcesoElectoral extends StatelessWidget {
+  const _ProcesoElectoral({required this.sesion});
 
   final SesionController sesion;
 
   @override
   Widget build(BuildContext context) {
     final texto = Theme.of(context).textTheme;
+    final secundario = texto.bodySmall?.copyWith(
+      color: ColoresTribunal.textoSecundario,
+    );
     return SeccionCard(
-      icono: Icons.person_outline,
-      titulo: 'Mi cuenta',
+      icono: Icons.how_to_vote_outlined,
+      titulo: 'Proceso electoral 2026',
       children: [
-        if (!sesion.autenticado) ...[
-          Text(
-            'Presidentes de mesa, administradores de iglesia y Tribunal pueden ingresar con su usuario TEC.',
-            style: texto.bodyMedium,
+        const Text(ContenidoInstitucional.procesoElectoral),
+        const SizedBox(height: DisenoApp.md),
+        // 1. Consulta pública del lugar de votación.
+        AccesoLugarVotacion(
+          construir: (context, disponibilidad) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FilledButton.icon(
+                onPressed: disponibilidad.disponible
+                    ? () => context.push(Rutas.lugarVotacion)
+                    : null,
+                icon: const Icon(Icons.where_to_vote_outlined),
+                label: const Text('Consultar lugar de votación'),
+              ),
+              if (!disponibilidad.disponible) ...[
+                const SizedBox(height: DisenoApp.sm),
+                AvisoSemantico(disponibilidad.mensaje),
+              ],
+            ],
           ),
-          const SizedBox(height: DisenoApp.md),
+        ),
+        const SizedBox(height: DisenoApp.sm),
+        // 2. Cuenta: iniciar sesión o, con sesión, entrar al Tribunal Electoral.
+        if (!sesion.autenticado) ...[
           FilledButton.icon(
             onPressed: () => context.go(Rutas.iniciarSesion),
             icon: const Icon(Icons.login),
             label: const Text('Iniciar sesión'),
           ),
-        ] else ...[
-          if (sesion.nombreUsuario != null) ...[
-            Text(sesion.nombreUsuario!, style: texto.titleMedium),
-            const SizedBox(height: DisenoApp.md),
-          ],
-          if (sesion.puedeAccederTribunal) ...[
-            FilledButton.icon(
-              onPressed: () => context.go(Rutas.tribunal),
-              icon: const Icon(Icons.how_to_vote_outlined),
-              label: const Text('Tribunal Electoral'),
-            ),
-            const SizedBox(height: DisenoApp.sm),
-          ],
-          OutlinedButton.icon(
-            onPressed: sesion.cerrar,
-            icon: const Icon(Icons.logout),
-            label: const Text('Cerrar sesión'),
+          const SizedBox(height: DisenoApp.xs),
+          Text(
+            'Para presidentes de mesa, administradores de iglesia y Tribunal, con su usuario TEC.',
+            style: secundario,
+          ),
+          const SizedBox(height: DisenoApp.sm),
+        ] else if (sesion.puedeAccederTribunal) ...[
+          FilledButton.icon(
+            onPressed: () => context.go(Rutas.tribunal),
+            icon: const Icon(Icons.how_to_vote_outlined),
+            label: const Text('Tribunal Electoral'),
+          ),
+          const SizedBox(height: DisenoApp.sm),
+        ],
+        // 3. Servicios electorales.
+        OutlinedButton.icon(
+          onPressed: () => context.go(Rutas.servicios),
+          icon: const Icon(Icons.apps_outlined),
+          label: const Text('Ver servicios electorales'),
+        ),
+        if (sesion.autenticado) ...[
+          const Divider(height: DisenoApp.lg),
+          // Wrap: con texto grande «Cerrar sesión» baja a la línea siguiente.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: DisenoApp.sm,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const ExcludeSemantics(
+                    child: Icon(
+                      Icons.person_outline,
+                      size: 20,
+                      color: ColoresTribunal.textoSecundario,
+                    ),
+                  ),
+                  const SizedBox(width: DisenoApp.sm),
+                  Flexible(
+                    child: Text(
+                      sesion.nombreUsuario ?? 'Sesión iniciada',
+                      style: texto.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              TextButton.icon(
+                style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
+                onPressed: sesion.cerrar,
+                icon: const Icon(Icons.logout, size: 18),
+                label: const Text('Cerrar sesión'),
+              ),
+            ],
           ),
         ],
       ],

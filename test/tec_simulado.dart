@@ -164,6 +164,13 @@ class TecSimulado {
     );
 
     switch (ruta) {
+      case '/publico/lugar-votacion/disponibilidad':
+        return _json(200, {
+          'disponible': consultaLugarDisponible,
+          'hasta': '2026-12-13T16:00-05:00',
+          'mensaje':
+              'La consulta del lugar de votación en la App estuvo disponible hasta el 13 de diciembre a las 16H00.',
+        });
       case '/auth/login':
         final usuario = usuarios[cuerpo['usuario']];
         if (usuario == null || usuario.clave != cuerpo['clave']) {
@@ -283,6 +290,9 @@ class TecSimulado {
 
   // Escrutinio simulado (mismas transiciones que EscrutinioService).
   String estadoActa = 'PENDIENTE';
+
+  /// Disponibilidad de la consulta pública del lugar de votación (fin del sufragio en TEC).
+  bool consultaLugarDisponible = true;
   String? bloqueoApertura;
   final Map<int, int> votosActa = {};
   Map<String, dynamic>? actaFisica;
@@ -300,6 +310,19 @@ class TecSimulado {
   String estadoMesa8 = 'CERRADO';
   String? observacionMesa8;
 
+  /// Cuadre de papeletas de la mesa 8; distinto de 0 exige justificar al validar.
+  int cuadreMesa8 = 0;
+  String? motivoCuadreMesa8;
+  String? detalleCuadreMesa8;
+  static const List<String> motivosCuadre = [
+    'Kit con más papeletas',
+    'Kit con menos papeletas',
+    'Papeletas dañadas o mojadas',
+    'Papeletas llevadas por electores',
+    'Papeletas extraviadas',
+    'Otro',
+  ];
+
   http.Response _revision(
     int mesaId,
     String? actaFisica,
@@ -316,6 +339,9 @@ class TecSimulado {
         'MESA_NO_ENCONTRADA',
         'La mesa no existe en el proceso electoral activo.',
       );
+    // Se recalcula en cada respuesta: después de validar ya no es revisable.
+    bool revisable() =>
+        tribunal && estadoMesa8 == 'CERRADO' && revisionMesa8 != 'VALIDADA';
     Map<String, dynamic> detalle() => {
       'ubicacion': {
         'mesaId': 8,
@@ -333,15 +359,16 @@ class TecSimulado {
         {'categoria': 'LISTA 1', 'tipo': 'LISTA', 'votos': 6},
         {'categoria': 'BLANCOS', 'tipo': null, 'votos': 2},
       ],
-      'cuadre': 0,
+      'cuadre': cuadreMesa8,
       'actaFisica': {
         'version': 1,
         'estadoRevision': revisionMesa8,
         'observacion': observacionMesa8,
       },
-      'puedeRevisarActa':
-          tribunal && estadoMesa8 == 'CERRADO' && revisionMesa8 != 'VALIDADA',
+      'puedeRevisarActa': revisable(),
       'fase': faseSimulada(estadoMesa8, revisionMesa8),
+      'motivosCuadre': revisable() && cuadreMesa8 != 0 ? motivosCuadre : [],
+      'motivoCuadreConDetalle': revisable() && cuadreMesa8 != 0 ? 'Otro' : null,
     };
     if (actaFisica == null && metodo == 'GET') return _json(200, detalle());
     if (accion == null && metodo == 'GET') {
@@ -374,6 +401,20 @@ class TecSimulado {
           'Confirme que el acta física coincide con lo registrado.',
         );
       }
+      final motivo = cuerpo['motivoCuadre'] as String?;
+      final detalleCuadre = cuerpo['detalleCuadre'] as String?;
+      if (cuadreMesa8 != 0 && (motivo == null || motivo.isEmpty)) {
+        return _error(
+          409,
+          'REGLA_REVISION',
+          'Indique el motivo de la diferencia de papeletas.',
+        );
+      }
+      if (motivo == 'Otro' && (detalleCuadre ?? '').isEmpty) {
+        return _error(409, 'REGLA_REVISION', 'Describa el motivo «Otro».');
+      }
+      motivoCuadreMesa8 = motivo;
+      detalleCuadreMesa8 = detalleCuadre;
       revisionMesa8 = 'VALIDADA';
     } else {
       final motivo = (cuerpo['motivo'] as String? ?? '').trim();

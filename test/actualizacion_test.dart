@@ -8,7 +8,11 @@ import 'package:http/testing.dart';
 
 /// Google Play simulado.
 class TiendaSimulada implements TiendaApp {
-  TiendaSimulada({this.disponible, this.instalada = 2, this.descargaExitosa = true});
+  TiendaSimulada({
+    this.disponible,
+    this.instalada = 2,
+    this.descargaExitosa = true,
+  });
 
   DisponibilidadTienda? disponible;
   int instalada;
@@ -45,51 +49,75 @@ ClienteApi _tec({int minima = 0, bool falla = false}) => ClienteApi(
     if (falla) return http.Response('', 503);
     expect(peticion.url.path, '/api/v1/publico/app/version');
     return http.Response(
-      jsonEncode({'versionMinimaAndroid': minima, 'mensaje': 'Actualice la App.'}),
+      jsonEncode({
+        'versionMinimaAndroid': minima,
+        'mensaje': 'Actualice la App.',
+      }),
       200,
       headers: {'content-type': 'application/json; charset=utf-8'},
     );
   }),
 );
 
-const _nueva = DisponibilidadTienda(inmediataPermitida: true, flexiblePermitida: true);
+const _nueva = DisponibilidadTienda(
+  inmediataPermitida: true,
+  flexiblePermitida: true,
+);
 
 void main() {
   test('sin versión nueva en Google Play no avisa ni consulta a TEC', () async {
     final tienda = TiendaSimulada();
-    final c = ControladorActualizacion(cliente: _tec(falla: true), tienda: tienda);
+    final c = ControladorActualizacion(
+      cliente: _tec(falla: true),
+      tienda: tienda,
+    );
     await c.revisar();
     expect(c.estado, EstadoActualizacion.ninguna);
   });
 
-  test('versión nueva opcional: se ofrece, se descarga y se instala al reiniciar', () async {
-    final tienda = TiendaSimulada(disponible: _nueva);
-    final c = ControladorActualizacion(cliente: _tec(minima: 0), tienda: tienda);
-    await c.revisar();
-    expect(c.estado, EstadoActualizacion.disponible);
-    await c.actualizar();
-    expect(tienda.flexibles, 1);
-    expect(c.estado, EstadoActualizacion.lista);
-    await c.actualizar();
-    expect(tienda.instalaciones, 1);
-  });
+  test(
+    'versión nueva opcional: se ofrece, se descarga y se instala al reiniciar',
+    () async {
+      final tienda = TiendaSimulada(disponible: _nueva);
+      final c = ControladorActualizacion(
+        cliente: _tec(minima: 0),
+        tienda: tienda,
+      );
+      await c.revisar();
+      expect(c.estado, EstadoActualizacion.disponible);
+      await c.actualizar();
+      expect(tienda.flexibles, 1);
+      expect(c.estado, EstadoActualizacion.lista);
+      await c.actualizar();
+      expect(tienda.instalaciones, 1);
+    },
+  );
 
-  test('instalada anterior a la mínima de TEC: obligatoria y abre Google Play', () async {
-    final tienda = TiendaSimulada(disponible: _nueva, instalada: 2);
-    final c = ControladorActualizacion(cliente: _tec(minima: 3), tienda: tienda);
-    await c.revisar();
-    expect(c.estado, EstadoActualizacion.obligatoria);
-    expect(c.mensaje, 'Actualice la App.');
-    expect(tienda.inmediatas, 1);
-    // Cancelar no la quita: la pantalla vuelve a ofrecerla.
-    await c.actualizar();
-    expect(c.estado, EstadoActualizacion.obligatoria);
-    expect(tienda.inmediatas, 2);
-  });
+  test(
+    'instalada anterior a la mínima de TEC: obligatoria y abre Google Play',
+    () async {
+      final tienda = TiendaSimulada(disponible: _nueva, instalada: 2);
+      final c = ControladorActualizacion(
+        cliente: _tec(minima: 3),
+        tienda: tienda,
+      );
+      await c.revisar();
+      expect(c.estado, EstadoActualizacion.obligatoria);
+      expect(c.mensaje, 'Actualice la App.');
+      expect(tienda.inmediatas, 1);
+      // Cancelar no la quita: la pantalla vuelve a ofrecerla.
+      await c.actualizar();
+      expect(c.estado, EstadoActualizacion.obligatoria);
+      expect(tienda.inmediatas, 2);
+    },
+  );
 
   test('sin respuesta de TEC no se obliga: queda como opcional', () async {
     final tienda = TiendaSimulada(disponible: _nueva);
-    final c = ControladorActualizacion(cliente: _tec(falla: true), tienda: tienda);
+    final c = ControladorActualizacion(
+      cliente: _tec(falla: true),
+      tienda: tienda,
+    );
     await c.revisar();
     expect(c.estado, EstadoActualizacion.disponible);
   });
