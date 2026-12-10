@@ -65,12 +65,14 @@ Future<void> esperar(WidgetTester tester) async {
   }
 }
 
+/// Lista vertical del paso visible (el visor de pasos es horizontal).
+final Finder listaDelPaso = find.byWidgetPredicate(
+  (w) =>
+      w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical,
+);
+
 Future<void> tocar(WidgetTester tester, Finder boton) async {
-  await tester.scrollUntilVisible(
-    boton,
-    200,
-    scrollable: find.byType(Scrollable).first,
-  );
+  await tester.scrollUntilVisible(boton, 200, scrollable: listaDelPaso.first);
   await tester.ensureVisible(boton);
   await tester.pumpAndSettle();
   await tester.tap(boton);
@@ -101,6 +103,22 @@ Future<void> escribirConteo(
   }
   await tester.pumpAndSettle();
 }
+
+/// Pulsa un botón de la barra de pasos («Anterior» o «Siguiente»).
+Future<void> barra(WidgetTester tester, String texto, {int veces = 1}) async {
+  for (var i = 0; i < veces; i++) {
+    await tester.tap(find.byTooltip(texto));
+    await tester.pumpAndSettle();
+  }
+}
+
+IconButton flecha(WidgetTester tester, String tooltip) =>
+    tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byTooltip(tooltip),
+        matching: find.byType(IconButton),
+      ),
+    );
 
 ButtonStyleButton boton(WidgetTester tester, String texto) =>
     tester.widget<ButtonStyleButton>(
@@ -147,12 +165,19 @@ void main() {
     expect(tec.estadoActa, 'ABIERTO');
     expect(find.text('Abierta'), findsOneWidget);
 
+    expect(
+      find.textContaining('Paso 2 de 5', findRichText: true),
+      findsOneWidget,
+      reason: 'avanza solo',
+    );
+    expect(flecha(tester, 'Anterior').onPressed, isNotNull);
     await escribirConteo(tester, 5, 3, 2);
     expect(find.text('0 (cuadrado)'), findsOneWidget);
     expect(
-      boton(tester, 'Cerrar mesa').onPressed,
+      flecha(tester, 'Siguiente').onPressed,
       isNull,
-      reason: 'primero se guarda el conteo',
+      reason:
+          'primero se guarda el conteo: los pasos siguientes están bloqueados',
     );
 
     await tocar(tester, find.text('Guardar conteo'));
@@ -160,9 +185,13 @@ void main() {
     expect(tec.estadoActa, 'CONTEO_REGISTRADO');
     expect(tec.votosActa, {1: 5, 2: 3, 3: 2});
     expect(
-      boton(tester, 'Cerrar mesa').onPressed,
+      find.textContaining('Paso 3 de 5', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      flecha(tester, 'Siguiente').onPressed,
       isNull,
-      reason: 'sin acta física no se puede cerrar',
+      reason: 'sin acta física no se llega al cierre',
     );
     expect(find.text('3. Acta física · Pendiente de carga'), findsWidgets);
 
@@ -170,6 +199,10 @@ void main() {
     await esperar(tester);
     expect(tec.actaFisica?['estadoRevision'], 'PENDIENTE_REVISION');
     expect(find.text('4. Cierre · Pendiente'), findsWidgets);
+    expect(
+      find.textContaining('Paso 4 de 5', findRichText: true),
+      findsOneWidget,
+    );
     expect(boton(tester, 'Cerrar mesa').onPressed, isNotNull);
 
     await tocar(tester, find.text('Cerrar mesa'));
@@ -177,7 +210,17 @@ void main() {
     await confirmar(tester, 'Cerrar mesa');
     expect(tec.estadoActa, 'CERRADO');
     expect(find.text('5. Validación · Pendiente'), findsWidgets);
+    expect(
+      find.textContaining('Paso 5 de 5', findRichText: true),
+      findsOneWidget,
+    );
     expect(find.text('Cerrar mesa'), findsNothing);
+
+    // Volver a un paso registrado: solo lectura, no deshace nada en TEC.
+    await barra(tester, 'Anterior', veces: 4);
+    expect(find.text('Apertura de la mesa registrada en TEC.'), findsOneWidget);
+    expect(tec.estadoActa, 'CERRADO');
+    await barra(tester, 'Siguiente');
     expect(
       find.byKey(const ValueKey('categoria-1')).evaluate().isEmpty ||
           tester
@@ -197,14 +240,45 @@ void main() {
       ..votosActa.addAll({1: 5, 2: 3, 3: 2})
       ..actaFisica = {'version': 1, 'estadoRevision': 'PENDIENTE_REVISION'};
     await montar(tester);
-    expect(boton(tester, 'Cerrar mesa').onPressed, isNotNull);
-    await escribirConteo(tester, 6, 3, 2);
-    expect(boton(tester, 'Cerrar mesa').onPressed, isNull);
     expect(
-      find.text('Guarde el conteo antes de cerrar la mesa.'),
+      find.textContaining('Paso 4 de 5', findRichText: true),
       findsOneWidget,
     );
+    expect(boton(tester, 'Cerrar mesa').onPressed, isNotNull);
+
+    // Volver al conteo (tocando su círculo) y editarlo.
+    await tester.tap(find.bySemanticsLabel(RegExp('^Paso 2: Conteo')));
+    await tester.pumpAndSettle();
+    await escribirConteo(tester, 6, 3, 2);
     expect(find.text('-1 (no cuadra)'), findsOneWidget);
+
+    // Salir sin guardar pregunta; «Descartar» restaura lo guardado en TEC.
+    await barra(tester, 'Siguiente');
+    expect(find.text('Cambios sin guardar'), findsOneWidget);
+    await tester.tap(find.text('Descartar'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Paso 3 de 5', findRichText: true),
+      findsOneWidget,
+    );
+    expect(tec.votosActa[1], 5);
+
+    // «Guardar» envía el conteo a TEC y continúa al paso elegido.
+    await barra(tester, 'Anterior');
+    await escribirConteo(tester, 6, 3, 1);
+    await barra(tester, 'Siguiente');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Guardar'),
+      ),
+    );
+    await esperar(tester);
+    expect(tec.votosActa, {1: 6, 2: 3, 3: 1});
+    expect(
+      find.textContaining('Paso 3 de 5', findRichText: true),
+      findsOneWidget,
+    );
   });
 
   testWidgets('con el acta devuelta por el Tribunal se exige una nueva versión', (
@@ -220,7 +294,8 @@ void main() {
       };
     await montarPantalla(tester, (_) async => [0xFF, 0xD8, 0xFF, 0xE0, 1]);
     expect(find.text('Escrutinio reabierto'), findsWidgets);
-    expect(boton(tester, 'Cerrar mesa').onPressed, isNull);
+    expect(find.text('Cerrar mesa'), findsNothing);
+    await barra(tester, 'Siguiente');
     expect(
       find.text(
         'El Tribunal devolvió el acta física: envíe una nueva versión para cerrar.',
@@ -269,6 +344,7 @@ void main() {
       await esperar(tester);
       expect(tec.ultimoTipo, 'image/jpeg');
       expect(tec.ultimoBinario, foto);
+      await barra(tester, 'Anterior');
       expect(find.text('Pendiente de revisión del Tribunal'), findsOneWidget);
 
       foto = <int>[0x89, 0x50, 0x4E, 0x47];

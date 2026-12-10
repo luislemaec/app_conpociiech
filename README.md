@@ -78,7 +78,7 @@ lib/
       api_tribunal.dart         Endpoints /tribunal/* y sus modelos
       widgets_tribunal.dart     Carga con reintento, secciones, indicadores, estados
       pantalla_tribunal.dart    Panel: secciones según los roles del usuario
-      presidente/               Mi mesa, padrón y escrutinio (Presidente de mesa)
+      presidente/               Mi mesa y escrutinio (Presidente de mesa)
         guia_escrutinio.dart     Guía del flujo y aviso de cambios pendientes de guardar
       iglesia/                  Mi iglesia, miembros, habilitación y datos de la persona (IglesiaAdmin)
       proceso/                  Resumen, alertas, avance, detalle de mesa, revisión de actas
@@ -160,7 +160,7 @@ sequenceDiagram
 | `/iniciar-sesion?destino=` | Inicio de sesión | — (si ya hay sesión, va al destino) |
 | `/cambiar-clave` | Cambio de clave | Sesión |
 | `/tribunal` | Panel del módulo | Sesión y un rol del módulo |
-| `/tribunal/mesa` · `/padron` · `/escrutinio` | Mi mesa, padrón, escrutinio | Presidente-mesa |
+| `/tribunal/mesa` · `/escrutinio` | Mi mesa, escrutinio | Presidente-mesa |
 | `/tribunal/iglesia` · `/miembros?pendientes=1` | Mi iglesia, miembros | IglesiaAdmin |
 | `/tribunal/proceso` · `/mesas` · `/mesas/:mesaId` · `/resultados` | Resumen, avance, detalle, resultados | Administrador o Tribunal |
 
@@ -191,12 +191,19 @@ Superadministrador) pueden iniciar sesión pero no ven el módulo, y TEC los rec
 
 ### Presidente de mesa — «Mi mesa»
 - Datos de su mesa, estado del escrutinio, junta y resultados (solo con la mesa cerrada).
-- Padrón con búsqueda por nombre o iglesia.
+- Sin padrón en la App (datos personales): el presidente usa el padrón impreso; TEC responde 403 a `GET /tribunal/presidente/padron`.
 - **Escrutinio:** apertura (TEC informa si la junta, el padrón o los documentos la
   bloquean) → conteo por categoría con el cuadre de papeletas en vivo, guardado como
   borrador → cierre con confirmación (exige el conteo guardado) → foto del acta física
   (cámara o galería, JPEG hasta 10 MB) → seguimiento de la revisión. Si el Tribunal la
   devuelve, la mesa queda reabierta para corregir y volver a cerrar.
+- **Escrutinio por pasos (visor tipo slider):** se ve una tarjeta a la vez (Apertura ·
+  Conteo · Acta física · Cierre · Validación) y se abre en el paso que informa TEC. Se
+  navega deslizando (desactivado mientras se digitan votos o con el conteo sin guardar),
+  con las flechas de la barra inferior o tocando los círculos de la línea de pasos. Solo
+  se puede ir a pasos ya alcanzados; volver a un paso registrado no deshace nada en TEC
+  (solo se ve o se edita lo que TEC permite). Tras registrar un paso pasa solo al
+  siguiente; salir del conteo con cambios pregunta Guardar o Descartar.
 
 ### IglesiaAdmin — «Mi iglesia»
 - Datos de su iglesia y resumen de miembros (habilitados, información completa,
@@ -236,7 +243,7 @@ Cambiar la contraseña y cerrar sesión.
 | Área | Endpoints (`/api/v1`) |
 |---|---|
 | Sesión | `POST /auth/login`, `POST /auth/refresh`, `GET /auth/yo`, `POST /auth/cambiar-clave`, `POST /auth/logout` |
-| Presidente | `GET /tribunal/presidente/mesa`, `GET /tribunal/presidente/padron`, `GET\|POST\|PUT /tribunal/presidente/acta` (`/apertura`, `/conteo`, `/cierre`, `/acta-fisica`) |
+| Presidente | `GET /tribunal/presidente/mesa`, `GET\|POST\|PUT /tribunal/presidente/acta` (`/apertura`, `/conteo`, `/cierre`, `/acta-fisica`) |
 | IglesiaAdmin | `GET /tribunal/iglesia`, `GET /tribunal/iglesia/miembros`, `PUT /tribunal/iglesia/miembros/{id}/habilitacion` |
 | Tribunal / Administrador | `GET /tribunal/proceso/resumen`, `GET /tribunal/proceso/mesas`, `GET /tribunal/proceso/mesas/{id}`, `GET /tribunal/proceso/mesas/{id}/acta-fisica`, `POST …/acta-fisica/validacion`, `POST …/acta-fisica/devolucion`, `GET /tribunal/proceso/resultados` |
 | Avisos | `POST /dispositivos`, `POST /dispositivos/baja` |

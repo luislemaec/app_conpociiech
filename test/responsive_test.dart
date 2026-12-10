@@ -52,7 +52,6 @@ void main() {
           Rutas.miIglesia,
           Rutas.miembrosIglesia,
           Rutas.miMesa,
-          Rutas.padronMesa,
           Rutas.escrutinio,
           Rutas.avanceMesas,
           Rutas.detalleMesa(7),

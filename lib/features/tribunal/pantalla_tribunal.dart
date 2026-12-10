@@ -64,7 +64,8 @@ class PantallaTribunal extends StatelessWidget {
                 const _Opcion(
                   icono: Icons.how_to_vote_outlined,
                   titulo: 'Mi mesa',
-                  descripcion: 'Estado, junta, padrón y resultados de su mesa.',
+                  descripcion:
+                      'Estado, escrutinio, junta y resultados de su mesa.',
                   ruta: Rutas.miMesa,
                 ),
               if (sesion.tieneAlgunRol(RolTec.seccionIglesia))

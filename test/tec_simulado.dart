@@ -805,6 +805,7 @@ class TecSimulado {
           'junta': [
             {'cargo': 'PRESIDENTE', 'nombre': 'Pérez Ana'},
             {'cargo': 'SECRETARIO', 'nombre': 'Gómez Luis'},
+            {'cargo': 'VOCAL', 'nombre': 'Andrade Rosa'},
           ],
           'resultados': estadoMesa == 'CERRADO'
               ? {
@@ -815,28 +816,19 @@ class TecSimulado {
                   'votosNulos': 0,
                   'categorias': [
                     {'categoria': 'LISTA 1', 'tipo': 'LISTA', 'votos': 2},
+                    {'categoria': 'VOTOS NULOS', 'tipo': null, 'votos': 0},
+                    {'categoria': 'VOTOS BLANCOS', 'tipo': null, 'votos': 1},
                   ],
                 }
               : null,
         });
       case '/tribunal/presidente/padron':
-        return _json(200, [
-          {
-            'nombre': 'Andrade Rosa',
-            'iglesia': 'Iglesia Central',
-            'sufrago': true,
-          },
-          {
-            'nombre': 'Bravo Juan',
-            'iglesia': 'Iglesia Norte',
-            'sufrago': false,
-          },
-          {
-            'nombre': 'Cruz María',
-            'iglesia': 'Iglesia Central',
-            'sufrago': null,
-          },
-        ]);
+        // Retirado en TEC: el padrón no se entrega en la App.
+        return _error(
+          403,
+          'SIN_PERMISO',
+          'El padrón de la mesa no está disponible en la App.',
+        );
       case '/tribunal/iglesia':
         return _json(200, {
           'id': 3,

@@ -62,7 +62,7 @@ class PantallaServicios extends StatelessWidget {
                       icono: Icons.table_restaurant_outlined,
                       titulo: 'Mi mesa',
                       descripcion:
-                          'Estado, junta, padrón y resultados de su mesa.',
+                          'Estado, escrutinio, junta y resultados de su mesa.',
                       ruta: Rutas.miMesa,
                     ),
                   if (sesion.tieneAlgunRol(RolTec.seccionIglesia))

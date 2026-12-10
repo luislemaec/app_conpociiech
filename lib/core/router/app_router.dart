@@ -30,7 +30,6 @@ abstract final class Rutas {
   static const String cambiarClave = '/cambiar-clave';
   static const String tribunal = '/tribunal';
   static const String miMesa = '/tribunal/mesa';
-  static const String padronMesa = '/tribunal/mesa/padron';
   static const String escrutinio = '/tribunal/mesa/escrutinio';
   static const String miIglesia = '/tribunal/iglesia';
   static const String miembrosIglesia = '/tribunal/iglesia/miembros';
@@ -118,10 +117,6 @@ GoRouter crearRouter(SesionController sesion) {
             path: 'mesa',
             builder: (context, estado) => const PantallaMiMesa(),
             routes: [
-              GoRoute(
-                path: 'padron',
-                builder: (context, estado) => const PantallaPadronMesa(),
-              ),
               GoRoute(
                 path: 'escrutinio',
                 builder: (context, estado) => const PantallaEscrutinio(),
@@ -233,7 +228,6 @@ String destinoSeguro(String? destino, SesionController sesion) {
     Rutas.cambiarClave,
     Rutas.tribunal,
     Rutas.miMesa,
-    Rutas.padronMesa,
     Rutas.escrutinio,
     Rutas.miIglesia,
     Rutas.miembrosIglesia,

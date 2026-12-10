@@ -20,10 +20,6 @@ class ApiTribunal {
   Future<MesaPresidente> mesaPresidente() async =>
       MesaPresidente.desdeJson((await _get('/tribunal/presidente/mesa'))!);
 
-  Future<List<Elector>> padronPresidente() async => (await _lista(
-    '/tribunal/presidente/padron',
-  )).map((e) => Elector.desdeJson(e as Map<String, dynamic>)).toList();
-
   Future<IglesiaResumen> iglesia() async =>
       IglesiaResumen.desdeJson((await _get('/tribunal/iglesia'))!);
 
@@ -305,10 +301,15 @@ class MiembroJunta {
 }
 
 class VotosCategoria {
-  const VotosCategoria(this.categoria, this.votos);
+  const VotosCategoria(this.categoria, this.votos, {this.tipo});
 
   final String categoria;
   final int votos;
+
+  /// Tipo de TEC: `LISTA` para las listas; nulos y blancos llegan sin tipo.
+  final String? tipo;
+
+  bool get esLista => tipo == 'LISTA';
 }
 
 class ResultadosMesa {
@@ -332,6 +333,7 @@ class ResultadosMesa {
         VotosCategoria(
           (c as Map<String, dynamic>)['categoria'] as String? ?? '',
           _entero(c['votos']),
+          tipo: c['tipo'] as String?,
         ),
     ],
   );
@@ -383,20 +385,6 @@ class MesaPresidente {
   final DateTime? fechaCierre;
   final List<MiembroJunta> junta;
   final ResultadosMesa? resultados;
-}
-
-class Elector {
-  const Elector({required this.nombre, this.iglesia, this.sufrago});
-
-  factory Elector.desdeJson(Map<String, dynamic> j) => Elector(
-    nombre: j['nombre'] as String? ?? '',
-    iglesia: j['iglesia'] as String?,
-    sufrago: j['sufrago'] as bool?,
-  );
-
-  final String nombre;
-  final String? iglesia;
-  final bool? sufrago;
 }
 
 class IglesiaResumen {
@@ -639,6 +627,7 @@ class DetalleMesa {
         VotosCategoria(
           (c as Map<String, dynamic>)['categoria'] as String? ?? '',
           _entero(c['votos']),
+          tipo: c['tipo'] as String?,
         ),
     ],
     votosRegistrados: (j['votosRegistrados'] as num?)?.toInt(),

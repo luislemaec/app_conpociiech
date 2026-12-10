@@ -128,16 +128,13 @@ void main() {
         await ir(tester, Rutas.miMesa);
         expect(find.text('MESA 7'), findsOneWidget);
         expect(find.text('Abierta'), findsOneWidget);
-        expect(find.text('Pérez Ana'), findsOneWidget);
         await tester.scrollUntilVisible(
-          find.text('Los resultados se muestran cuando la mesa está cerrada.'),
+          find.text('Pérez Ana'),
           200,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(
-          find.text('Los resultados se muestran cuando la mesa está cerrada.'),
-          findsOneWidget,
-        );
+        expect(find.text('Pérez Ana'), findsOneWidget);
+        expect(find.text('Resultados de la mesa'), findsNothing);
       },
     );
 
@@ -150,15 +147,21 @@ void main() {
       expect(find.text('LISTA 1'), findsOneWidget);
     });
 
-    testWidgets('padrón con búsqueda local', (tester) async {
-      await montar(tester, 'presidente');
-      await ir(tester, Rutas.padronMesa);
-      expect(find.text('3 de 3 electores'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'norte');
-      await tester.pumpAndSettle();
-      expect(find.text('Bravo Juan'), findsOneWidget);
-      expect(find.text('Andrade Rosa'), findsNothing);
-    });
+    testWidgets(
+      'el presidente no ve el padrón y la acción principal es el escrutinio',
+      (tester) async {
+        await montar(tester, 'presidente');
+        await ir(tester, Rutas.miMesa);
+        expect(find.textContaining('padrón'), findsNothing);
+        expect(find.text('Escrutinio de la mesa'), findsOneWidget);
+        await tester.tap(find.text('Escrutinio de la mesa'));
+        await tester.pumpAndSettle();
+        expect(
+          tec.consultas.any((u) => u.path.endsWith('/presidente/padron')),
+          isFalse,
+        );
+      },
+    );
   });
 
   group('IglesiaAdmin', () {
